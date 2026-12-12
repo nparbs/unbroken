@@ -1,6 +1,6 @@
 # Unbroken
 
-Private Chrome extension that keeps Twitch streams playing through ad breaks.
+Chrome extension that keeps Twitch streams playing through ad breaks.
 
 ## Install
 

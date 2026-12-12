@@ -1,6 +1,6 @@
 # Unbroken
 
-Private Chrome MV3 extension that keeps Twitch streams playing through ad breaks. Personal use,
+Chrome MV3 extension that keeps Twitch streams playing through ad breaks. Public repo (nparbs/unbroken), personal use,
 loaded unpacked, never published to the Chrome Web Store. Read README.md (how it works) and
 ROADMAP.md first.
 
