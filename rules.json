@@ -1,0 +1,19 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "requestDomains": ["amazon-adsystem.com", "doubleclick.net", "imasdk.googleapis.com", "scorecardresearch.com"],
+      "initiatorDomains": ["twitch.tv"]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "requestDomains": ["edge.ads.twitch.tv"]
+    }
+  }
+]

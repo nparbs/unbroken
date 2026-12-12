@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Unbroken</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="../../icons/32.png" width="20" height="20" alt="">
+    <h1>Unbroken</h1>
+    <span id="version"></span>
+  </header>
+
+  <label class="row">
+    <span>Block stream ads</span>
+    <input type="checkbox" id="enabled">
+  </label>
+  <label class="row">
+    <span>Show a notice on the player during a break</span>
+    <input type="checkbox" id="badge">
+  </label>
+
+  <section class="stats">
+    <div><b id="breaks">0</b><small>ad breaks blocked</small></div>
+    <div><b id="backup">0</b><small>switched to ad-free stream</small></div>
+    <div><b id="strip">0</b><small>ads cut out</small></div>
+  </section>
+
+  <footer>
+    <button id="reload" type="button">Reload Twitch tabs</button>
+    <button id="reset" type="button" class="quiet">Reset counts</button>
+  </footer>
+  <script src="popup.js"></script>
+</body>
+</html>

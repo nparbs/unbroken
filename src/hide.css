@@ -1,0 +1,12 @@
+/* Ad labels, countdowns and display-ad slots around the player.
+   Only ad elements: never hide the player or its controls here. */
+[data-a-target="video-ad-label"],
+[data-a-target="video-ad-countdown"],
+[data-a-target="outstream-ax-overlay"],
+[data-test-selector="sad-overlay"],
+[data-test-selector="ad-banner-default-text"],
+[data-test-selector="display-ad"],
+.stream-display-ad__wrapper,
+.stream-display-ad__container {
+  display: none !important;
+}
