@@ -24,5 +24,15 @@ $('reload').addEventListener('click', async () => {
   window.close();
 });
 
+// After a self-update: say so once, then clear the toolbar badge.
+chrome.action.setBadgeText({ text: '' });
+chrome.storage.local.get({ updatedFrom: null }).then(({ updatedFrom }) => {
+  if (updatedFrom === null) return;
+  const v = chrome.runtime.getManifest().version;
+  $('updated').textContent = `Updated${updatedFrom ? ` from v${updatedFrom}` : ''} to v${v}. Reload Twitch tabs to use it.`;
+  $('updated').hidden = false;
+  chrome.storage.local.remove('updatedFrom');
+});
+
 chrome.storage.onChanged.addListener(render);
 render();

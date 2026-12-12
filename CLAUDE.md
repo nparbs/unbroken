@@ -10,6 +10,10 @@ ROADMAP.md first.
 - `src/inject.js`: main world. Wraps `window.Worker` for twitch.tv-origin workers. `workerMain` is
   stringified into the worker, so it must not reference anything outside its own body (pass data in
   through `init` or messages tagged `__unbroken: true`).
+- `src/background.js`: self-update only. Every 15 min it compares manifest.json on disk with the running
+  version and calls `chrome.runtime.reload()`. `scripts/auto-update.ps1` schedules the `git pull`.
+- **Bump the version** in manifest.json and package.json for every change pushed to main that should reach
+  the installed copy. Without a bump the installed extension never reloads.
 - `src/bridge.js`: isolated world, chrome.storage ⇄ page via `window.postMessage`.
 - `npm run check` before every commit. Add a fixture playlist to `test/` when Twitch changes a marker.
 - The tests never touch the live network. A live check is possible with Playwright + Chrome for Testing

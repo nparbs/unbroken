@@ -1,6 +1,9 @@
 # Roadmap
 
-## v0.1.0 (now)
+## v0.1.1 (now)
+- Auto-update: scheduled `git pull` (scripts/auto-update.ps1) + the extension reloads itself on a version bump.
+
+## v0.1.0
 - Worker hook: backup-stream swap with fallback to cutting ad segments.
 - Ad-host network rules, cosmetic hiding, popup (on/off, player notice, counts).
 - Unit + mocked end-to-end tests.

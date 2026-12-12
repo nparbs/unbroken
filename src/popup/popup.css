@@ -10,6 +10,7 @@ h1 { margin: 0; font-size: 15px; }
 .stats div { background: var(--panel); border-radius: 8px; padding: 8px 6px; text-align: center; }
 .stats b { display: block; font-size: 18px; color: var(--accent); }
 .stats small { color: var(--dim); font-size: 10.5px; line-height: 1.2; display: block; }
+#updated { margin: 0 0 10px; padding: 7px 9px; border-radius: 6px; background: #163327; color: #bff3dc; font-size: 12px; }
 footer { display: flex; gap: 8px; }
 button { flex: 1; padding: 7px; border: 0; border-radius: 6px; background: var(--accent); color: #07150f; font: 600 12px system-ui, sans-serif; cursor: pointer; }
 button.quiet { flex: none; background: var(--panel); color: var(--dim); }

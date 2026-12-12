@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Unbroken",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Keeps Twitch streams playing through ad breaks: switches to an ad-free copy of the stream, or cuts the ads out.",
   "minimum_chrome_version": "111",
   "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
@@ -10,7 +10,8 @@
     "default_popup": "src/popup/popup.html",
     "default_icon": { "16": "icons/16.png", "32": "icons/32.png" }
   },
-  "permissions": ["storage", "declarativeNetRequest"],
+  "background": { "service_worker": "src/background.js" },
+  "permissions": ["storage", "declarativeNetRequest", "alarms"],
   "host_permissions": ["*://*.twitch.tv/*"],
   "declarative_net_request": {
     "rule_resources": [{ "id": "ad_hosts", "enabled": true, "path": "rules.json" }]

@@ -8,7 +8,22 @@ Chrome extension that keeps Twitch streams playing through ad breaks.
 2. **Load unpacked** → pick this folder (`Projects/unbroken`).
 3. Reload any open Twitch tabs.
 
-After pulling changes, press the reload arrow on the extension's card and reload Twitch.
+## Updates
+
+Install it from a git clone and run this once:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\auto-update.ps1 -Now
+```
+
+That adds a Windows scheduled task, **Unbroken auto-update**, which runs `git pull` in the folder at
+logon and once a day. The extension checks its `manifest.json` every 15 minutes. When the version
+changes, it reloads itself and shows **new** on its toolbar icon. Reload your Twitch tabs to use
+the new version. The pull log is in `%LOCALAPPDATA%\Unbroken\update.log`. Run the script with
+`-Remove` to stop updates.
+
+Without the task: `git pull`, then press the reload arrow on the extension's card in
+`chrome://extensions`.
 
 ## How it works
 
