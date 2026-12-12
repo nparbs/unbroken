@@ -31,7 +31,11 @@ function makePage() {
       send() { this.status = 200; this.responseText = ORIGINAL_WORKER; }
     },
     Request: class {},
-    fetch: async () => new Response('{}'),
+    fetch: async (input, init) => { page.__fetchCalls.push({ input, init }); return new Response('{}'); },
+    __fetchCalls: [],
+    setInterval: () => 0, // the stall watchdog: not run in tests
+    setTimeout: () => 0,
+    console: { debug() {}, log: console.log },
     addEventListener() {},
     postMessage() {},
     getComputedStyle: () => ({ position: 'relative' }),
@@ -110,13 +114,15 @@ test('ad break: swaps in a clean backup stream, then back', async () => {
   assert.ok(!during.includes('stitched'));
   assert.equal(gqlBodies[0].type, 'embed');
   assert.equal(gqlBodies[0].headers['X-Device-Id'], 'dev123', 'device id from the cookie');
-  assert.deepEqual(w.posted.map((m) => m.type), ['adStart', 'mode']);
-  assert.equal(w.posted[1].mode, 'backup');
+  const events = w.posted.filter((m) => m.type !== 'log');
+  assert.deepEqual(events.map((m) => m.type), ['adStart', 'mode']);
+  assert.equal(events[1].mode, 'backup');
+  assert.ok(w.posted.some((m) => m.type === 'log' && /embed: clean/.test(m.msg)), 'logs which backup worked');
 
   adsOnMain = false;
   const after = await (await w.self.fetch('https://video-weaver.fra05.hls.ttvnw.net/v1/playlist/main-720.m3u8')).text();
   assert.ok(after.includes('main.ts'));
-  assert.equal(w.posted.at(-1).type, 'adEnd');
+  assert.equal(w.posted.filter((m) => m.type !== 'log').at(-1).type, 'adEnd');
 });
 
 test('ad break with no clean backup: ads are cut', async () => {
@@ -131,7 +137,10 @@ test('ad break with no clean backup: ads are cut', async () => {
   const out = await (await w.self.fetch('https://video-weaver.fra05.hls.ttvnw.net/v1/playlist/main-720.m3u8')).text();
   assert.ok(out.includes('main.ts'));
   assert.ok(!out.includes('ad.ts'));
-  assert.equal(w.posted.at(-1).mode, 'strip');
+  const mode = w.posted.filter((m) => m.type === 'mode').at(-1);
+  assert.equal(mode.mode, 'strip');
+  assert.equal(mode.removed, 1);
+  assert.ok(w.posted.some((m) => m.type === 'log' && /token HTTP 500/.test(m.msg)), 'logs why the backup failed');
 });
 
 test('disabled: playlists pass through untouched', async () => {
@@ -144,4 +153,26 @@ test('disabled: playlists pass through untouched', async () => {
   w.listeners.forEach((fn) => fn(evt));
   const out = await (await w.self.fetch('https://video-weaver.fra05.hls.ttvnw.net/v1/playlist/main-720.m3u8')).text();
   assert.ok(out.includes('ad.ts'));
+});
+
+test('master request drops parent_domains', async () => {
+  const { page, blobs, created } = makePage();
+  new page.Worker('blob:https://www.twitch.tv/abc');
+  const w = runWorker(blobs.get(created[0].url), [[/usher\.ttvnw\.net/, () => new Response(master('main'))]]);
+  await (await w.self.fetch('https://usher.ttvnw.net/api/channel/hls/somestreamer.m3u8?sig=a&parent_domains=x.com&token=b')).text();
+  assert.equal(w.calls[0].url, 'https://usher.ttvnw.net/api/channel/hls/somestreamer.m3u8?sig=a&token=b');
+});
+
+test('page fetch: PlaybackAccessToken asks for popout, other GQL untouched', async () => {
+  const { page } = makePage();
+  const seen = [];
+  // inject.js captured the original fetch at load, so swap the one it calls
+  const calls = [];
+  page.window.__seen = calls;
+  const body = JSON.stringify({ operationName: 'PlaybackAccessToken', variables: { isLive: true, login: 'x', isVod: false, vodID: '', playerType: 'site', platform: 'web' } });
+  await page.window.fetch('https://gql.twitch.tv/gql', { method: 'POST', headers: { 'Client-Id': 'abc' }, body });
+  await page.window.fetch('https://gql.twitch.tv/gql', { method: 'POST', body: '{"operationName":"ChannelShell"}' });
+  seen.push(...page.__fetchCalls);
+  assert.equal(JSON.parse(seen[0].init.body).variables.playerType, 'popout');
+  assert.equal(seen[1].init.body, '{"operationName":"ChannelShell"}');
 });

@@ -28,29 +28,36 @@ Without the task: `git pull`, then press the reload arrow on the extension's car
 ## How it works
 
 Twitch stitches ads into the video stream on its servers, so there's no ad request to block the
-usual way. The player runs in a Web Worker and downloads HLS playlists from there. Unbroken wraps
-that worker (`src/inject.js`, main world, `document_start`) and filters its playlist requests:
+usual way. Unbroken works in three layers, cheapest first:
 
-1. **Backup stream.** When a media playlist has an ad break, it asks for a fresh access token with a
-   different `playerType` (`embed`, `popout`, `autoplay`, `picture-by-picture`). Those are often
-   served without ads. It hands the player the same quality from that copy until the break ends.
-2. **Cut the ads.** If every backup also has ads, it removes the ad segments from the playlist. The
-   picture holds on the last frame until the stream comes back.
+1. **Ask for the clean stream type.** The page asks Twitch for a playback token with
+   `playerType: "site"`, which is the type that carries ads. Unbroken changes that one request to
+   `"popout"`, which usually comes back ad-free, so most of the time there's no ad break at all.
+2. **Swap or cut during a break.** The player runs in a Web Worker and downloads HLS playlists from
+   there. Unbroken wraps that worker (`src/inject.js`, main world, `document_start`). If a playlist
+   still contains an ad break, it fetches the same quality from a backup token (`embed`, `popout`,
+   `autoplay`, `picture-by-picture`). If every backup has ads too, it cuts the ad segments out. The
+   picture holds until the break ends.
+3. **Recover.** Feeding the player a different stream mid-break can leave it stuck. After a
+   break Unbroken resets Twitch's player (new player instance, fresh token). A watchdog does a
+   pause/play when a live stream sits on one frame for over 2 seconds.
 
 Also:
 
 - `rules.json` blocks ad and tracking hosts (Amazon ads, DoubleClick, IMA) on twitch.tv.
 - `src/hide.css` hides ad labels and display-ad slots around the player.
-- The popup has an on/off switch, an optional notice on the player during a break, and counts.
-- DevTools console shows `[unbroken] adStart / mode / adEnd` lines when it handles a break.
+- The popup has a switch for each layer, an optional notice on the player during a break, and counts.
+- **Copy log** in the popup copies the last 200 lines of what it did: token swaps, each backup
+  attempt and why it failed, cuts, player resets. Paste that into a bug report.
 
 ## Limits
 
 - Twitch changes this often. When ads get through, the fix is usually a new marker in
-  `hasAds()` or a different backup `playerType` list in `src/inject.js`.
-- During a break the backup copy can be a lower quality, and when it switches back the player may
-  skip a second or two.
-- If cutting ads leaves the player stalled, pause and play once.
+  `hasAds()`, a different stream type in `FORCE_TO`, or a different backup list (`BACKUPS`) in
+  `src/inject.js`. The copied log shows which one.
+- Resetting the player after a break shows black for a second or two.
+- The player reset uses Twitch's internal React names (`setSrc`, `mediaPlayerInstance`). If Twitch
+  renames them, the log says "player not found for reload" and it falls back to pause/play.
 
 ## Develop
 

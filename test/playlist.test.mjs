@@ -88,7 +88,42 @@ test('cuts ad segments, their timestamps, ad tags and prefetch', () => {
   assert.ok(text.includes('102.ts'));
   assert.ok(text.includes('#EXT-X-PROGRAM-DATE-TIME:2026-12-11T10:00:04.000Z'));
   assert.ok(!text.includes('10:00:00.000Z') && !text.includes('10:00:02.000Z'));
+  // two ad segments cut from the front: the kept segment keeps its real number (102)
+  assert.ok(text.includes('#EXT-X-MEDIA-SEQUENCE:102'));
+});
+
+test('ads cut from the end leave the media sequence alone', () => {
+  const tail = CLEAN.replace('#EXT-X-TWITCH-PREFETCH:https://video-edge.example/102.ts',
+    '#EXT-X-DATERANGE:ID="stitched-ad-2",CLASS="twitch-stitched-ad"\n#EXTINF:2.000,Amazon|1\nhttps://video-edge.example/ad-9.ts');
+  const { text, removed } = PL.stripAds(tail);
+  assert.equal(removed, 1);
   assert.ok(text.includes('#EXT-X-MEDIA-SEQUENCE:100'));
+  assert.ok(!text.includes('ad-9.ts'));
+});
+
+test('an all-ads playlist keeps its media sequence', () => {
+  const all = WITH_ADS.replace('#EXTINF:2.000,live', '#EXTINF:2.000,Amazon|1');
+  const { text, removed } = PL.stripAds(all);
+  assert.equal(removed, 3);
+  assert.ok(text.includes('#EXT-X-MEDIA-SEQUENCE:100'));
+});
+
+test('swaps the page token playerType site -> popout, live only', () => {
+  const op = (playerType, isLive = true) => ({ operationName: 'PlaybackAccessToken', variables: { isLive, login: 'x', isVod: !isLive, vodID: '', playerType, platform: 'web' }, extensions: {} });
+  const one = JSON.parse(PL.forcePlayerType(JSON.stringify(op('site')), 'site', 'popout'));
+  assert.equal(one.variables.playerType, 'popout');
+  const batch = JSON.parse(PL.forcePlayerType(JSON.stringify([{ operationName: 'Other', variables: {} }, op('site')]), 'site', 'popout'));
+  assert.equal(batch[1].variables.playerType, 'popout');
+  assert.equal(PL.forcePlayerType(JSON.stringify(op('embed')), 'site', 'popout'), null);
+  assert.equal(PL.forcePlayerType(JSON.stringify(op('site', false)), 'site', 'popout'), null, 'VODs untouched');
+  assert.equal(PL.forcePlayerType('{"operationName":"ChannelShell"}', 'site', 'popout'), null);
+  assert.equal(PL.forcePlayerType('not json PlaybackAccessToken', 'site', 'popout'), null);
+});
+
+test('drops parent_domains from usher URLs', () => {
+  assert.equal(PL.cleanUsherUrl('https://usher.ttvnw.net/api/channel/hls/x.m3u8?a=1&parent_domains=foo.com&b=2'), 'https://usher.ttvnw.net/api/channel/hls/x.m3u8?a=1&b=2');
+  const plain = 'https://usher.ttvnw.net/api/channel/hls/x.m3u8?a=1';
+  assert.equal(PL.cleanUsherUrl(plain), plain);
 });
 
 test('leaves clean playlists untouched', () => {
@@ -108,4 +143,6 @@ test('access token body asks for the given player type', () => {
   assert.equal(b.variables.login, 'somestreamer');
   assert.equal(b.variables.playerType, 'embed');
   assert.match(b.query, /streamPlaybackAccessToken/);
+  assert.match(b.query, /platform: "web"/);
+  assert.match(JSON.parse(PL.accessTokenBody('x', 'autoplay', 'android')).query, /platform: "android"/);
 });

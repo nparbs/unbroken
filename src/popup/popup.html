@@ -19,6 +19,14 @@
     <input type="checkbox" id="enabled">
   </label>
   <label class="row">
+    <span>Ask Twitch for the ad-free stream type<small>Stops most breaks before they start</small></span>
+    <input type="checkbox" id="forceType">
+  </label>
+  <label class="row">
+    <span>Fix freezes<small>Reset the player after a break, unstick a frozen stream</small></span>
+    <input type="checkbox" id="recover">
+  </label>
+  <label class="row">
     <span>Show a notice on the player during a break</span>
     <input type="checkbox" id="badge">
   </label>
@@ -31,7 +39,8 @@
 
   <footer>
     <button id="reload" type="button">Reload Twitch tabs</button>
-    <button id="reset" type="button" class="quiet">Reset counts</button>
+    <button id="copylog" type="button" class="quiet" title="Copy the debug log to the clipboard">Copy log</button>
+    <button id="reset" type="button" class="quiet" title="Reset counts and clear the log">Reset</button>
   </footer>
   <script src="popup.js"></script>
 </body>

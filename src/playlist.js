@@ -86,33 +86,79 @@ globalThis.__unbrokenPlaylistLib = function playlistLib() {
   // Cut the ad segments out of a media playlist. Content segments are titled
   // ",live"; stitched ad segments carry another title. Prefetch hints are
   // dropped while ads are present because they can point at ad segments.
+  //
+  // Segments removed before the first kept one move EXT-X-MEDIA-SEQUENCE up by
+  // the same count, so every kept segment keeps its real sequence number and
+  // the player lines up again when the clean playlist comes back.
   function stripAds(text) {
     if (!hasAds(text)) return { text, removed: 0 };
     const lines = text.split(/\r?\n/);
     const out = [];
     let removed = 0;
+    let leading = 0;
+    let keptAny = false;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      if (line.startsWith('#EXTINF') && !line.includes(',live')) {
-        if (out.length && out[out.length - 1].startsWith('#EXT-X-PROGRAM-DATE-TIME')) out.pop();
-        if (i + 1 < lines.length && !lines[i + 1].startsWith('#')) i++;
-        removed++;
-        continue;
+      if (line.startsWith('#EXTINF')) {
+        if (!line.includes(',live')) {
+          if (out.length && out[out.length - 1].startsWith('#EXT-X-PROGRAM-DATE-TIME')) out.pop();
+          if (i + 1 < lines.length && !lines[i + 1].startsWith('#')) i++;
+          removed++;
+          if (!keptAny) leading++;
+          continue;
+        }
+        keptAny = true;
       }
       if (line.startsWith('#EXT-X-TWITCH-PREFETCH:')) continue;
       if (line.startsWith('#EXT-X-DATERANGE') && (line.includes('stitched') || line.includes('X-TV-TWITCH-AD'))) continue;
       out.push(line);
     }
+    if (leading && keptAny) {
+      for (let i = 0; i < out.length; i++) {
+        const m = /^#EXT-X-MEDIA-SEQUENCE:(\d+)/.exec(out[i]);
+        if (m) { out[i] = '#EXT-X-MEDIA-SEQUENCE:' + (Number(m[1]) + leading); break; }
+      }
+    }
     return { text: out.join('\n'), removed };
   }
 
-  function accessTokenBody(login, playerType) {
+  // The page's own access token request, with playerType swapped when it is
+  // the one that carries ads ('site'). Handles single and batched GQL bodies.
+  // Returns null when nothing changed.
+  function forcePlayerType(body, from, to) {
+    if (typeof body !== 'string' || !body.includes('PlaybackAccessToken')) return null;
+    let j;
+    try { j = JSON.parse(body); } catch (e) { return null; }
+    let changed = false;
+    for (const op of Array.isArray(j) ? j : [j]) {
+      const v = op && op.variables;
+      if (op && String(op.operationName || '').startsWith('PlaybackAccessToken') && v && v.isLive && v.playerType === from) {
+        v.playerType = to;
+        changed = true;
+      }
+    }
+    return changed ? JSON.stringify(j) : null;
+  }
+
+  // Usher's parent_domains param marks a stream as embedded, which can bring
+  // embed ads with it.
+  function cleanUsherUrl(url) {
+    try {
+      const u = new URL(url);
+      if (!u.searchParams.has('parent_domains')) return url;
+      u.searchParams.delete('parent_domains');
+      return u.href;
+    } catch (e) { return url; }
+  }
+
+  function accessTokenBody(login, playerType, platform) {
+    const p = platform || 'web';
     return JSON.stringify({
       operationName: 'PlaybackAccessToken_Template',
       query:
         'query PlaybackAccessToken_Template($login: String!, $isLive: Boolean!, $vodID: ID!, $isVod: Boolean!, $playerType: String!) {' +
-        ' streamPlaybackAccessToken(channelName: $login, params: {platform: "web", playerBackend: "mediaplayer", playerType: $playerType}) @include(if: $isLive) { value signature __typename }' +
-        ' videoPlaybackAccessToken(id: $vodID, params: {platform: "web", playerBackend: "mediaplayer", playerType: $playerType}) @include(if: $isVod) { value signature __typename } }',
+        ' streamPlaybackAccessToken(channelName: $login, params: {platform: "' + p + '", playerBackend: "mediaplayer", playerType: $playerType}) @include(if: $isLive) { value signature __typename }' +
+        ' videoPlaybackAccessToken(id: $vodID, params: {platform: "' + p + '", playerBackend: "mediaplayer", playerType: $playerType}) @include(if: $isVod) { value signature __typename } }',
       variables: { isLive: true, login, isVod: false, vodID: '', playerType },
     });
   }
@@ -125,5 +171,5 @@ globalThis.__unbrokenPlaylistLib = function playlistLib() {
     return u.href;
   }
 
-  return { CLIENT_ID, hasAds, masterChannel, isMediaPlaylist, parseMaster, pickVariant, stripAds, accessTokenBody, buildUsherUrl };
+  return { CLIENT_ID, hasAds, masterChannel, isMediaPlaylist, parseMaster, pickVariant, stripAds, forcePlayerType, cleanUsherUrl, accessTokenBody, buildUsherUrl };
 };
